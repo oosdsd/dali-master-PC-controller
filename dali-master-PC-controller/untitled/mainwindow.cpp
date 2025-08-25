@@ -26,7 +26,8 @@
 #include <QDialogButtonBox>
 #include <QLineEdit>
 #include <QRadioButton>
-
+#include <QMessageBox>
+#include <QDebug>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent),
@@ -169,8 +170,6 @@ QWidget* MainWindow::buildControlGearTab()
 {
     auto container = new QWidget(this);
     auto vlay = new QVBoxLayout(container);
-    // 标题行
-    vlay->addWidget(new QLabel("DALI Master Ver.2.1    - Broadcast", container));
     // 左右拆分
     vlay->addWidget(makeGearSplitter());
     return container;
@@ -186,6 +185,7 @@ QSplitter* MainWindow::makeGearSplitter()
     return sp;
 }
 
+// 右侧菜单栏
 QTreeWidget* MainWindow::makeGearTree()
 {
     auto tree = new QTreeWidget;
@@ -222,16 +222,37 @@ QGroupBox* MainWindow::makePowerControl()
 
     // 第一行按钮
     auto h1 = new QHBoxLayout;
-    for (auto txt:{"Max","Off","Up","Step up","Down","Step down","Min"}) {
-        h1->addWidget(new QPushButton(txt));
+    QStringList labels = {"Max", "Off", "Up", "Step up", "Down", "Step down", "Min"};
+
+    for (const QString &txt : labels) {
+        QPushButton *btn = new QPushButton(txt);
+        h1->addWidget(btn);
+        connect(btn, &QPushButton::clicked, this, [=]() {
+            handleButton(txt);
+        });
     }
     h1->addStretch();
 
     // 第二行 Direct + GoToScene
+    QSlider *slider = new QSlider(Qt::Horizontal);
+    slider->setRange(0, 255);
+    slider->setTickInterval(25);
+    slider->setTickPosition(QSlider::TicksBelow);
+    slider->setSingleStep(1);
+    QLabel *label = new QLabel("ActualLevel");
+    QLineEdit *valueDisplay = new QLineEdit("0");
+    valueDisplay->setFixedWidth(40);
+    valueDisplay->setReadOnly(true);
+
+    connect(slider, &QSlider::valueChanged, valueDisplay, [=](int value){
+        valueDisplay->setText(QString::number(value));
+    });
+
+
     auto h2 = new QHBoxLayout;
-    h2->addWidget(new QLabel("Direct:"));
+    h2->addWidget(label);
     auto sp = new QSpinBox; sp->setRange(0,255); sp->setValue(0);
-    h2->addWidget(sp);
+    h2->addWidget(slider);
     h2->addWidget(new QPushButton("Direct"));
     h2->addSpacing(24);
     h2->addWidget(new QLabel("Go to SCENE:"));
@@ -258,7 +279,9 @@ QGroupBox* MainWindow::makeFadeSetting()
         "8 (8.0sec)","9 (11.3sec)","10 (16.0sec)","11 (22.6sec)",
         "12 (32.0sec)","13 (45.3sec)","14 (64.0sec)","15 (90.5sec)"});
     g->addWidget(ft, 0,1);
-    g->addWidget(new QPushButton("Set"), 0,2);
+    auto fadetime_button = new QPushButton("set");
+    g->addWidget(fadetime_button, 0,2);
+    connect(fadetime_button, &QPushButton::clicked, this, &MainWindow::onFadeSetClicked);
 
     // Fade rate
     g->addWidget(new QLabel("Fade rate:"),1,0);
@@ -269,25 +292,70 @@ QGroupBox* MainWindow::makeFadeSetting()
         "10 (15.8steps/sec)","11 (11.2steps/sec)","12 (7.9steps/sec)",
         "13 (5.6steps/sec)","14 (4.0steps/sec)","15 (2.8steps/sec)"});
     g->addWidget(fr,1,1);
-    g->addWidget(new QPushButton("Set"),1,2);
+    auto faderate_button = new QPushButton("set");
+    g->addWidget(faderate_button,1,2);
+    connect(faderate_button, &QPushButton::clicked, this, &MainWindow::onRateSetClicked);
 
-    // Extended Fade time
+    // Extended Fade time、
+
+    //拓张渐变基数
     g->addWidget(new QLabel("Extended Fade time [Base]:"),2,0);
     auto eb = new QComboBox;
     for(int i=1;i<=16;++i) eb->addItem(QString::number(i));
     g->addWidget(eb,2,1);
-    g->addWidget(new QPushButton("Set"),2,2);
+    auto fade_base_button = new QPushButton("set");
+    g->addWidget(fade_base_button,2,2);
+    connect(fade_base_button, &QPushButton::clicked, this, &MainWindow::onExtBaseSetClicked);
 
+    //拓展渐变时长
     g->addWidget(new QLabel("Extended Fade time [Mul]:"),3,0);
     auto em = new QComboBox; em->addItems({"0","100ms","1s","10s","1min"});
     g->addWidget(em,3,1);
-    g->addWidget(new QPushButton("Set"),3,2);
+    auto fade_mul_button = new QPushButton("set");
+    g->addWidget(fade_mul_button,3,2);
+    connect(fade_mul_button, &QPushButton::clicked, this, &MainWindow::onExtMulSetClicked);
 
     return box;
 }
 
 QGroupBox* MainWindow::makeLevelSetting()
 {
+
+    auto box = new QGroupBox("Level Setting");
+    auto g   = new QGridLayout(box);
+
+    g->addWidget(new QLabel("Maximum Level:"),0,0);
+    QLabel* valueLabel = new QLabel("0"); // 初始值为0
+
+    //hLayout->addSpacing(2);
+
+    //g->addWidget(valueLabel,0,3);
+
+    valueLabel->setContentsMargins(5, 0, 5, 0);       // 左右留5像素
+
+    QSlider *slider = new QSlider(Qt::Horizontal);
+    slider->setRange(0, 255);
+    slider->setTickInterval(25);
+    slider->setTickPosition(QSlider::TicksBelow);
+    slider->setSingleStep(1);
+    slider->setFixedWidth(300); // 控制滑块长度
+    //g->addWidget(slider,0,4); // 左对齐
+
+    auto hLayout = new QHBoxLayout;
+    hLayout->addWidget(valueLabel);
+    hLayout->addItem(new QSpacerItem(1, 0, QSizePolicy::Fixed, QSizePolicy::Minimum));
+    hLayout->addWidget(slider);
+
+    g->addLayout(hLayout, 0, 1, 1, 3); // 占据第0行第1~3列
+
+//    auto Maxleve_set = new QPushButton("set");
+//    Maxleve_set->setFixedWidth(60); // 控制按钮宽度
+//    hLayout->addWidget(Maxleve_set); // 左对齐
+
+    g->setColumnStretch(1, 0);
+    g->setColumnStretch(2, 0);
+
+#if 0
     auto box = new QGroupBox("Level Setting");
     auto g   = new QGridLayout(box);
 
@@ -303,7 +371,7 @@ QGroupBox* MainWindow::makeLevelSetting()
     auto dr = new QSpinBox; dr->setRange(0,255);
     g->addWidget(dr,2,1);
     g->addWidget(new QPushButton("Set"),2,2);
-
+#endif
     return box;
 }
 
@@ -407,8 +475,11 @@ QGroupBox* MainWindow::makeConfigInstanceLevel()
 {
     auto box = new QGroupBox("Configuration (Instance Level)");
     auto g   = new QGridLayout(box);
+
+    auto btn_enable = new QPushButton("Enable");
+
     g->addWidget(new QLabel("Instance:"),0,0);
-    g->addWidget(new QPushButton("Enable"),0,1);
+    g->addWidget(btn_enable,0,1);
     g->addWidget(new QPushButton("Disable"),0,2);
     g->addWidget(new QLabel("Instance Group:"),1,0);
     auto cb = new QComboBox; cb->addItems({"Primary","1","2"});
@@ -422,6 +493,9 @@ QGroupBox* MainWindow::makeConfigInstanceLevel()
     auto cb3 = new QComboBox; cb3->addItems({"0","1","2","3","4"});
     g->addWidget(cb3,3,1);
     g->addWidget(new QPushButton("Set"),3,2);
+
+    connect(btn_enable, &QPushButton::clicked, this, &MainWindow::onDisableClicked);
+
     return box;
 }
 
@@ -462,3 +536,49 @@ QWidget* MainWindow::wrapInScroll(QWidget *w)
     sa->setWidget(w);
     return sa;
 }
+
+
+void MainWindow::onDisableClicked()
+{
+    // 这里写你要处理的逻辑
+    // 比如弹窗
+    QMessageBox::information(this, "提示", "Fade Rate Set 按下了！");
+}
+
+// 所有按钮槽函数空实现
+void MainWindow::onPowerButtonClicked(int idx) {
+
+
+}
+
+void MainWindow::handleButton(const QString &label) {
+    if (label == "Max") {
+
+    } else if (label == "Off") {
+        // 关闭灯光
+    } //
+}
+
+void MainWindow::onPowerDirectClicked() {}
+void MainWindow::onPowerGoSceneClicked() {}
+void MainWindow::onFadeSetClicked() {}
+void MainWindow::onRateSetClicked() {}
+void MainWindow::onExtBaseSetClicked() {}
+void MainWindow::onExtMulSetClicked() {}
+void MainWindow::onLevelSetClicked() {}
+void MainWindow::onDT6Clicked() {}
+void MainWindow::onDT8Clicked() {}
+void MainWindow::onSceneSaveClicked() {}
+void MainWindow::onSceneLoadClicked() {}
+void MainWindow::onSceneSetClicked() {}
+void MainWindow::onDevEnableClicked() {}
+void MainWindow::onDevDisableClicked() {}
+void MainWindow::onPowerEnableClicked() {}
+void MainWindow::onPowerDisableClicked() {}
+void MainWindow::onDevSetClicked() {}
+void MainWindow::onInstEnableClicked() {}
+void MainWindow::onInstDisableClicked() {}
+void MainWindow::onInstGroupSetClicked() {}
+void MainWindow::onInstPrioritySetClicked() {}
+void MainWindow::onInstSchemeSetClicked() {}
+void MainWindow::onEventEnableClicked() {}

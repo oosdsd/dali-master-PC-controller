@@ -23,6 +23,34 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow();
 
+private slots:
+    void onDisableClicked();
+    void onPowerButtonClicked(int idx);
+    void onPowerDirectClicked();
+    void onPowerGoSceneClicked();
+    void onFadeSetClicked();
+    void onRateSetClicked();
+    void onExtBaseSetClicked();
+    void onExtMulSetClicked();
+    void onLevelSetClicked();
+    void onDT6Clicked();
+    void onDT8Clicked();
+    void onSceneSaveClicked();
+    void onSceneLoadClicked();
+    void onSceneSetClicked();
+    void onDevEnableClicked();
+    void onDevDisableClicked();
+    void onPowerEnableClicked();
+    void onPowerDisableClicked();
+    void onDevSetClicked();
+    void onInstEnableClicked();
+    void onInstDisableClicked();
+    void onInstGroupSetClicked();
+    void onInstPrioritySetClicked();
+    void onInstSchemeSetClicked();
+    void onEventEnableClicked();
+    void handleButton(const QString &label);
+
 private:
     Ui::MainWindow *ui;
 
